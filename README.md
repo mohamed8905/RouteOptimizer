@@ -1,15 +1,16 @@
 # VoyageMind
-
+ 
 A small route planning tool. You give it a start, an end, and any stops in between, and it draws the fastest, shortest and cheapest driving routes on a map with the time, distance and estimated cost for each.
-
+ 
 The backend is an ASP.NET Core minimal API that talks to [OSRM](https://project-osrm.org/) for the actual routing. The frontend is one HTML page using Leaflet, served by the same app, so there's nothing else to run.
-
+ 
 Prices are in EGP because I built this around Egyptian cities (the presets are Alexandria and Cairo), but the numbers are just two inputs you can change.
-
+ 
 ## What it does
-
+ 
 - Click the map to set the origin and destination, or paste `lat, lng`, or type a place name (it gets geocoded with Nominatim)
-- Add as many intermediate stops as you want and reorder them with the arrow buttons
+- Add as many intermediate stops as you want and reorder them by hand with the arrow buttons
+- A **Keep my order / Best order** switch. Keep my order drives the stops exactly as listed. Best order lets the server shuffle the stops to cut total travel time (origin stays first, destination stays last), then labels the markers with the visiting order
 - Shows up to three routes at once in different colors, each one can be toggled on and off
 - Hover a result card and that route gets highlighted on the map
 - Right-click anywhere on the map to copy the coordinates
@@ -17,9 +18,9 @@ Prices are in EGP because I built this around Egyptian cities (the presets are A
 - Cost per km and base fare are editable. Defaults are 3.5 and 10
 
 ## Running it
-
+ 
 You need a recent .NET SDK. The `.slnx` solution format needs 9.0.200 or newer.
-
+ 
 ```bash
 git clone https://github.com/mohamed8905/VoyageMind.routes
 cd VoyageMind
@@ -44,23 +45,28 @@ There's one endpoint.
   ],
   "destination": { "lat": 31.2277, "lng": 29.9620 },
   "costPerKm": 3.5,
-  "baseFare": 10
+  "baseFare": 10,
+  "optimizeOrder": false
 }
 ```
 
-`intermediateStops`, `costPerKm` and `baseFare` are optional. Origin and destination are required, otherwise you get a 400.
-
+`intermediateStops`, `costPerKm`, `baseFare` and `optimizeOrder` are optional. `optimizeOrder` defaults to `false`, so stops are visited in the order you send them. Set it to `true` and, if there are at least two stops, they get reordered first. Origin and destination are required, otherwise you get a 400.
+ 
 The response has the same route in three slots plus everything OSRM returned:
-
+ 
 ```json
 {
   "success": true,
   "fastest":  { "category": "FASTEST",  "distanceKm": 0, "durationMinutes": 0, "estimatedCostEgp": 0, "visitingOrder": [], "geometry": {} },
   "shortest": { "...": "same shape" },
   "cheapest": { "...": "same shape" },
-  "allCandidates": [ { "...": "same shape" } ]
+  "allCandidates": [ { "...": "same shape" } ],
+  "orderOptimized": false,
+  "stopOrder": [1, 2]
 }
 ```
+ 
+`stopOrder` lists your original stop numbers (1-based) in the order they're visited, so `[2, 1, 3]` means the second stop you sent comes first. `orderOptimized` is `false` when you didn't ask for reordering.
 
 `geometry` is a GeoJSON `LineString`, so you can drop it straight into Leaflet, Mapbox or whatever else.
 
@@ -81,7 +87,7 @@ The routing sits behind `IRouteOptimizationService`, so swapping OSRM for someth
 
 ## Things to know
 
-- **Stops are not reordered.** Despite the endpoint name, the waypoints are visited in exactly the order you give them. There's no travel-salesman style optimization yet.
+- **Best order means quickest, not shortest.** The reordering is done by OSRM's trip service, which minimizes total travel time. It's a heuristic once you have a lot of stops, so it's not guaranteed to be perfect. It also runs as an extra request before the route request, so it's a bit slower than Keep my order.
 - **Cheapest and shortest are usually the same route.** Cost is linear in distance, so the shortest route is the cheapest one unless you set the cost per km to zero.
 - **It uses the public OSRM demo server** (`router.project-osrm.org`), which is driving only, has no uptime promise, and isn't meant for heavy traffic.
 - Place-name search goes through Nominatim's public API, which has its own usage limits.
@@ -89,7 +95,6 @@ The routing sits behind `IRouteOptimizationService`, so swapping OSRM for someth
 
 ## Ideas for later
 
-- Actually reorder stops to find the best visiting order
 - Time-of-day traffic instead of static durations
 - Save and share routes
 
