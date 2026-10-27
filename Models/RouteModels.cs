@@ -12,7 +12,8 @@ public record RouteOptimizationRequest(
     LocationPoint Destination,
     List<LocationPoint>? IntermediateStops = null,
     double CostPerKm = 3.5,
-    double BaseFare = 10.0
+    double BaseFare = 10.0,
+    bool OptimizeOrder = false
 );
 
 public record RouteOptionDto(
@@ -29,5 +30,7 @@ public record MultiRouteResponse(
     RouteOptionDto Fastest,
     RouteOptionDto Shortest,
     RouteOptionDto Cheapest,
-    List<RouteOptionDto> AllCandidates
+    List<RouteOptionDto> AllCandidates,
+    bool OrderOptimized = false,
+    List<int>? StopOrder = null
 );

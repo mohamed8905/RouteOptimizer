@@ -224,6 +224,62 @@
                 color: #ccc;
             }
 
+        .mode-toggle {
+            display: flex;
+            border: 1px solid #444;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+            .mode-toggle button {
+                flex: 1;
+                padding: 9px 6px;
+                background: #181818;
+                color: #aaa;
+                border: 0;
+                font-size: 12px;
+                font-weight: bold;
+                cursor: pointer;
+                transition: 0.2s;
+            }
+
+                .mode-toggle button + button {
+                    border-left: 1px solid #444;
+                }
+
+                .mode-toggle button.active {
+                    background: #007bff;
+                    color: #fff;
+                }
+
+                .mode-toggle button:disabled {
+                    opacity: 0.4;
+                    cursor: not-allowed;
+                }
+
+        .mode-hint {
+            font-size: 11px;
+            color: #888;
+            margin-top: 6px;
+        }
+
+        .order-note {
+            background: #1f2d3d;
+            border: 1px solid #2c4a6b;
+            color: #9cc9ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 15px;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+            .order-note.warn {
+                background: #3d3216;
+                border-color: #6b5a2c;
+                color: #ffd27a;
+            }
+
         .error-msg {
             background: #4a151b;
             color: #ff6b6b;
@@ -281,6 +337,16 @@
             </div>
         </div>
 
+        <!-- STOP ORDER MODE -->
+        <div class="form-group">
+            <label>🔀 STOP ORDER:</label>
+            <div class="mode-toggle">
+                <button type="button" id="modeKeep" class="active" onclick="setOrderMode(false)">Keep my order</button>
+                <button type="button" id="modeBest" onclick="setOrderMode(true)">Best order</button>
+            </div>
+            <div class="mode-hint" id="modeHint"></div>
+        </div>
+
         <button class="btn" onclick="fetchRoutes()">🚀 Optimize & Draw Routes</button>
 
         <div id="results"></div>
@@ -290,344 +356,394 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-                const map = L.map('map').setView([31.2000, 29.9300], 13);
+                        const map = L.map('map').setView([31.2000, 29.9300], 13);
 
-                const tileLayer = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
-                    maxZoom: 19,
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                }).addTo(map);
+                        const tileLayer = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+                            maxZoom: 19,
+                            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                        }).addTo(map);
 
-                tileLayer.on('tileerror', function() {
-                    this.setUrl('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}');
-                });
-
-                let routeGroup = L.layerGroup().addTo(map);
-                let stopCounter = 0;
-                let lastFocusedInput = null;
-                let routeLayers = {};
-
-                const ROUTE_COLORS = {
-                    fastest: "#FF007F",
-                    shortest: "#00E676",
-                    cheapest: "#00E5FF"
-                };
-
-                document.addEventListener('focusin', function(e) {
-                    if (e.target.id === 'origInput' || e.target.id === 'destInput' || e.target.classList.contains('stop-input')) {
-                        lastFocusedInput = e.target;
-                    }
-                });
-
-                // Map Left-Click Dispatcher
-                map.on('click', function(e) {
-                    const origInput = document.getElementById('origInput');
-                    const destInput = document.getElementById('destInput');
-                    const coordsStr = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
-
-                    if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
-                        lastFocusedInput.value = coordsStr;
-                    } else if (!origInput.value.trim()) {
-                        origInput.value = coordsStr;
-                    } else {
-                        destInput.value = coordsStr;
-                    }
-
-                    if (origInput.value.trim() !== "" && destInput.value.trim() !== "") {
-                        fetchRoutes();
-                    }
-                });
-
-                // Map Right-Click Dispatcher
-                map.on('contextmenu', function(e) {
-                    const coordsStr = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
-
-                    if (navigator.clipboard && navigator.clipboard.writeText) {
-                        navigator.clipboard.writeText(coordsStr);
-                    } else {
-                        const textarea = document.createElement('textarea');
-                        textarea.value = coordsStr;
-                        textarea.style.position = 'fixed';
-                        document.body.appendChild(textarea);
-                        textarea.select();
-                        document.execCommand('copy');
-                        document.body.removeChild(textarea);
-                    }
-
-                    const copyPopup = L.popup({ autoClose: true, closeOnClick: true })
-                        .setLatLng(e.latlng)
-                        .setContent(`📋 <b>Coordinates Copied!</b><br><code>${coordsStr}</code>`)
-                        .openOn(map);
-
-                    setTimeout(() => {
-                        map.closePopup(copyPopup);
-                    }, 1500);
-                });
-
-                map.on('movestart', function() {
-                    map.closePopup();
-                });
-
-                function loadPreset(type) {
-                    document.getElementById('stopsContainer').innerHTML = '';
-                    stopCounter = 0;
-
-                    if (type === 'alexandria') {
-                        document.getElementById('origInput').value = "31.2001, 29.8920";
-                        document.getElementById('destInput').value = "31.2600, 29.9900";
-                        map.setView([31.2300, 29.9400], 12);
-                    } else if (type === 'cairo') {
-                        document.getElementById('origInput').value = "30.0444, 31.2357";
-                        document.getElementById('destInput').value = "29.97809144953413, 31.132515892231286";
-                        map.setView([30.0280, 31.2200], 12);
-                    } else if (type === 'multistop') {
-                        document.getElementById('origInput').value = "31.1912, 29.9325";
-                        addStopInput("31.2052, 29.9417");
-                        addStopInput("31.2180, 29.9550");
-                        document.getElementById('destInput').value = "31.2277, 29.9620";
-                        map.setView([31.2100, 29.9450], 13);
-                    }
-
-                    fetchRoutes();
-                }
-
-                async function parseLocationInput(text, label) {
-                    if (typeof text !== 'string' || !text.trim()) return null;
-                    text = text.trim();
-
-                    const matches = text.match(/-?\d+(\.\d+)?/g);
-                    if (matches && matches.length >= 2) {
-                        const lat = parseFloat(matches[0]);
-                        const lng = parseFloat(matches[1]);
-                        if (!isNaN(lat) && !isNaN(lng)) {
-                            return { lat, lng, label };
-                        }
-                    }
-
-                    try {
-                        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}`);
-                        const data = await res.json();
-                        if (data && data.length > 0) {
-                            return {
-                                lat: parseFloat(data[0].lat),
-                                lng: parseFloat(data[0].lon),
-                                label: text
-                            };
-                        }
-                    } catch (e) {
-                        console.error("Geocoding failed for input:", text);
-                    }
-
-                    return null;
-                }
-
-                function addStopInput(defaultVal = "") {
-                    if (typeof defaultVal !== 'string') defaultVal = "";
-                    stopCounter++;
-
-                    const container = document.getElementById('stopsContainer');
-                    const div = document.createElement('div');
-                    div.className = 'form-group stop-item';
-                    div.innerHTML = `
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <label class="stop-label" style="margin-bottom: 0;">🛑 STOP ${stopCounter}:</label>
-                            <div>
-                                <button type="button" class="btn-move" onclick="moveStopUp(this)" title="Move Up">▲</button>
-                                <button type="button" class="btn-move" onclick="moveStopDown(this)" title="Move Down">▼</button>
-                                <button type="button" class="btn-remove" onclick="removeStop(this)" title="Remove Stop">✖ Remove</button>
-                            </div>
-                        </div>
-                        <input type="text" class="stop-input" value="${defaultVal}" placeholder="Click on map or paste 'lat, lng'">
-                    `;
-                    container.appendChild(div);
-                    renumberStops();
-                }
-
-                function moveStopUp(btn) {
-                    const item = btn.closest('.stop-item');
-                    if (item && item.previousElementSibling) {
-                        item.parentNode.insertBefore(item, item.previousElementSibling);
-                        renumberStops();
-                    }
-                }
-
-                function moveStopDown(btn) {
-                    const item = btn.closest('.stop-item');
-                    if (item && item.nextElementSibling) {
-                        item.parentNode.insertBefore(item.nextElementSibling, item);
-                        renumberStops();
-                    }
-                }
-
-                function removeStop(btn) {
-                    const item = btn.closest('.stop-item');
-                    if (item) item.remove();
-                    renumberStops();
-                }
-
-                function renumberStops() {
-                    const items = document.querySelectorAll('.stop-item');
-                    items.forEach((item, idx) => {
-                        const label = item.querySelector('.stop-label');
-                        if (label) label.innerText = `🛑 STOP ${idx + 1}:`;
-                    });
-                }
-
-                async function fetchRoutes() {
-                    routeGroup.clearLayers();
-                    routeLayers = {};
-                    const resultsDiv = document.getElementById('results');
-
-                    const originText = document.getElementById('origInput').value;
-                    const destText = document.getElementById('destInput').value;
-
-                    if (!originText.trim() || !destText.trim()) {
-                        resultsDiv.innerHTML = '<div class="error-msg">Please enter both an <b>Origin</b> and <b>Destination</b> point.</div>';
-                        return;
-                    }
-
-                    resultsDiv.innerHTML = '<p style="color:#aaa; margin-top:15px;">Calculating best routes...</p>';
-
-                    const origin = await parseLocationInput(originText, "Origin");
-                    const destination = await parseLocationInput(destText, "Destination");
-
-                    if (!origin || !destination) {
-                        resultsDiv.innerHTML = '<div class="error-msg">Could not parse Origin or Destination coordinates. Please check your inputs.</div>';
-                        return;
-                    }
-
-                    const intermediateStops = [];
-                    const stopElements = document.querySelectorAll('.stop-input');
-
-                    for (let i = 0; i < stopElements.length; i++) {
-                        const text = stopElements[i].value;
-                        if (text && text.trim() !== "") {
-                            const stopPoint = await parseLocationInput(text, `Stop ${i + 1}`);
-                            if (stopPoint) intermediateStops.push(stopPoint);
-                        }
-                    }
-
-                    const payload = {
-                        origin: origin,
-                        destination: destination,
-                        intermediateStops: intermediateStops,
-                        costPerKm: parseFloat(document.getElementById('costPerKm').value) || 3.5,
-                        baseFare: parseFloat(document.getElementById('baseFare').value) || 10.0
-                    };
-
-                    const apiUrl = window.location.protocol.startsWith('http')
-                        ? "/api/v1/routes/optimize-multi"
-                        : "https://localhost:7123/api/v1/routes/optimize-multi";
-
-                    try {
-                        const response = await fetch(apiUrl, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify(payload)
+                        tileLayer.on('tileerror', function() {
+                            this.setUrl('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}');
                         });
 
-                        if (!response.ok) {
-                            const errText = await response.text();
-                            throw new Error(`API Returned ${response.status}: ${errText}`);
+                        let routeGroup = L.layerGroup().addTo(map);
+                        let stopCounter = 0;
+                        let lastFocusedInput = null;
+                        let routeLayers = {};
+                        let optimizeOrder = false;
+
+                        const ROUTE_COLORS = {
+                            fastest: "#FF007F",
+                            shortest: "#00E676",
+                            cheapest: "#00E5FF"
+                        };
+
+                        document.addEventListener('focusin', function(e) {
+                            if (e.target.id === 'origInput' || e.target.id === 'destInput' || e.target.classList.contains('stop-input')) {
+                                lastFocusedInput = e.target;
+                            }
+                        });
+
+                        // Map Left-Click Dispatcher
+                        map.on('click', function(e) {
+                            const origInput = document.getElementById('origInput');
+                            const destInput = document.getElementById('destInput');
+                            const coordsStr = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+
+                            if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+                                lastFocusedInput.value = coordsStr;
+                            } else if (!origInput.value.trim()) {
+                                origInput.value = coordsStr;
+                            } else {
+                                destInput.value = coordsStr;
+                            }
+
+                            if (origInput.value.trim() !== "" && destInput.value.trim() !== "") {
+                                fetchRoutes();
+                            }
+                        });
+
+                        // Map Right-Click Dispatcher
+                        map.on('contextmenu', function(e) {
+                            const coordsStr = `${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}`;
+
+                            if (navigator.clipboard && navigator.clipboard.writeText) {
+                                navigator.clipboard.writeText(coordsStr);
+                            } else {
+                                const textarea = document.createElement('textarea');
+                                textarea.value = coordsStr;
+                                textarea.style.position = 'fixed';
+                                document.body.appendChild(textarea);
+                                textarea.select();
+                                document.execCommand('copy');
+                                document.body.removeChild(textarea);
+                            }
+
+                            const copyPopup = L.popup({ autoClose: true, closeOnClick: true })
+                                .setLatLng(e.latlng)
+                                .setContent(`📋 <b>Coordinates Copied!</b><br><code>${coordsStr}</code>`)
+                                .openOn(map);
+
+                            setTimeout(() => {
+                                map.closePopup(copyPopup);
+                            }, 1500);
+                        });
+
+                        map.on('movestart', function() {
+                            map.closePopup();
+                        });
+
+                        function loadPreset(type) {
+                            document.getElementById('stopsContainer').innerHTML = '';
+                            stopCounter = 0;
+
+                            if (type === 'alexandria') {
+                                document.getElementById('origInput').value = "31.2001, 29.8920";
+                                document.getElementById('destInput').value = "31.2600, 29.9900";
+                                map.setView([31.2300, 29.9400], 12);
+                            } else if (type === 'cairo') {
+                                document.getElementById('origInput').value = "30.0444, 31.2357";
+                                document.getElementById('destInput').value = "29.97809144953413, 31.132515892231286";
+                                map.setView([30.0280, 31.2200], 12);
+                            } else if (type === 'multistop') {
+                                document.getElementById('origInput').value = "31.1912, 29.9325";
+                                addStopInput("31.2052, 29.9417");
+                                addStopInput("31.2180, 29.9550");
+                                document.getElementById('destInput').value = "31.2277, 29.9620";
+                                map.setView([31.2100, 29.9450], 13);
+                            }
+
+                            updateOrderControl();
+                            fetchRoutes();
                         }
 
-                        const data = await response.json();
-                        resultsDiv.innerHTML = '';
+                        async function parseLocationInput(text, label) {
+                            if (typeof text !== 'string' || !text.trim()) return null;
+                            text = text.trim();
 
-                        addMarker(origin.lat, origin.lng, "Origin");
-                        addMarker(destination.lat, destination.lng, "Destination");
-                        intermediateStops.forEach((s, idx) => addMarker(s.lat, s.lng, `Stop ${idx + 1}`));
+                            const matches = text.match(/-?\d+(\.\d+)?/g);
+                            if (matches && matches.length >= 2) {
+                                const lat = parseFloat(matches[0]);
+                                const lng = parseFloat(matches[1]);
+                                if (!isNaN(lat) && !isNaN(lng)) {
+                                    return { lat, lng, label };
+                                }
+                            }
 
-                        resultsDiv.innerHTML = `
-                            <div class="route-toggles">
-                                <label class="route-toggle-item" style="color: ${ROUTE_COLORS.fastest};">
-                                    <input type="checkbox" checked onchange="toggleRouteLayer('fastest', this.checked)"> ⚡ Fastest
-                                </label>
-                                <label class="route-toggle-item" style="color: ${ROUTE_COLORS.shortest};">
-                                    <input type="checkbox" checked onchange="toggleRouteLayer('shortest', this.checked)"> 📏 Shortest
-                                </label>
-                                <label class="route-toggle-item" style="color: ${ROUTE_COLORS.cheapest};">
-                                    <input type="checkbox" checked onchange="toggleRouteLayer('cheapest', this.checked)"> 💰 Cheapest
-                                </label>
-                            </div>
-                            <div id="cardsContainer"></div>
-                        `;
+                            try {
+                                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text)}`);
+                                const data = await res.json();
+                                if (data && data.length > 0) {
+                                    return {
+                                        lat: parseFloat(data[0].lat),
+                                        lng: parseFloat(data[0].lon),
+                                        label: text
+                                    };
+                                }
+                            } catch (e) {
+                                console.error("Geocoding failed for input:", text);
+                            }
 
-                        drawPath(data.fastest.geometry, ROUTE_COLORS.fastest, "⚡ Fastest Route", "fastest");
-                        drawPath(data.shortest.geometry, ROUTE_COLORS.shortest, "📏 Shortest Route", "shortest");
-                        drawPath(data.cheapest.geometry, ROUTE_COLORS.cheapest, "💰 Cheapest Route", "cheapest");
-
-                        displayCard(data.fastest, "⚡ FASTEST", "fastest");
-                        displayCard(data.shortest, "📏 SHORTEST", "shortest");
-                        displayCard(data.cheapest, "💰 CHEAPEST", "cheapest");
-
-                    } catch (err) {
-                        console.error(err);
-                        resultsDiv.innerHTML = `<div class="error-msg"><b>Error calculating route:</b><br>${err.message}</div>`;
-                    }
-                }
-
-                function addMarker(lat, lng, title) {
-                    L.marker([lat, lng]).addTo(routeGroup).bindPopup(`<b>${title}</b><br>(${lat}, ${lng})`);
-                }
-
-                function drawPath(geometry, color, name, key) {
-                    const outline = L.geoJSON(geometry, {
-                        style: { color: "#000000", weight: 9, opacity: 0.85 }
-                    }).addTo(routeGroup);
-
-                    const mainLayer = L.geoJSON(geometry, {
-                        style: { color: color, weight: 5, opacity: 0.95 }
-                    }).addTo(routeGroup);
-
-                    mainLayer.bindPopup(`<b>${name}</b>`);
-
-                    routeLayers[key] = { outline, mainLayer, color };
-                    map.fitBounds(mainLayer.getBounds(), { padding: [40, 40] });
-                }
-
-                function toggleRouteLayer(key, isVisible) {
-                    if (routeLayers[key]) {
-                        if (isVisible) {
-                            routeGroup.addLayer(routeLayers[key].outline);
-                            routeGroup.addLayer(routeLayers[key].mainLayer);
-                        } else {
-                            routeGroup.removeLayer(routeLayers[key].outline);
-                            routeGroup.removeLayer(routeLayers[key].mainLayer);
+                            return null;
                         }
-                    }
-                }
 
-                function highlightRoute(key) {
-                    Object.keys(routeLayers).forEach(k => {
-                        const layerGroup = routeLayers[k];
-                        if (k === key) {
-                            layerGroup.mainLayer.setStyle({ weight: 9, opacity: 1.0 });
-                            layerGroup.mainLayer.bringToFront();
-                        } else {
-                            layerGroup.mainLayer.setStyle({ weight: 3, opacity: 0.3 });
+                        function addStopInput(defaultVal = "") {
+                            if (typeof defaultVal !== 'string') defaultVal = "";
+                            stopCounter++;
+
+                            const container = document.getElementById('stopsContainer');
+                            const div = document.createElement('div');
+                            div.className = 'form-group stop-item';
+                            div.innerHTML = `
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <label class="stop-label" style="margin-bottom: 0;">🛑 STOP ${stopCounter}:</label>
+                                    <div>
+                                        <button type="button" class="btn-move" onclick="moveStopUp(this)" title="Move Up">▲</button>
+                                        <button type="button" class="btn-move" onclick="moveStopDown(this)" title="Move Down">▼</button>
+                                        <button type="button" class="btn-remove" onclick="removeStop(this)" title="Remove Stop">✖ Remove</button>
+                                    </div>
+                                </div>
+                                <input type="text" class="stop-input" value="${defaultVal}" placeholder="Click on map or paste 'lat, lng'">
+                            `;
+                            container.appendChild(div);
+                            renumberStops();
                         }
-                    });
-                }
 
-                function resetRouteHighlight() {
-                    Object.keys(routeLayers).forEach(k => {
-                        routeLayers[k].mainLayer.setStyle({ weight: 5, opacity: 0.95 });
-                    });
-                }
+                        function moveStopUp(btn) {
+                            const item = btn.closest('.stop-item');
+                            if (item && item.previousElementSibling) {
+                                item.parentNode.insertBefore(item, item.previousElementSibling);
+                                renumberStops();
+                            }
+                        }
 
-                function displayCard(route, title, cardClass) {
-                    const cardsContainer = document.getElementById('cardsContainer');
-                    cardsContainer.innerHTML += `
-                        <div class="card ${cardClass}"
-                             onmouseenter="highlightRoute('${cardClass}')"
-                             onmouseleave="resetRouteHighlight()">
-                            <h4><span>${title}</span></h4>
-                            <p>⏱️ <b>Time:</b> ${route.durationMinutes} mins</p>
-                            <p>📏 <b>Distance:</b> ${route.distanceKm} km</p>
-                            <p>💰 <b>Cost:</b> ${route.estimatedCostEgp} EGP</p>
-                        </div>
-                    `;
-                }
+                        function moveStopDown(btn) {
+                            const item = btn.closest('.stop-item');
+                            if (item && item.nextElementSibling) {
+                                item.parentNode.insertBefore(item.nextElementSibling, item);
+                                renumberStops();
+                            }
+                        }
+
+                        function removeStop(btn) {
+                            const item = btn.closest('.stop-item');
+                            if (item) item.remove();
+                            renumberStops();
+                        }
+
+                        function renumberStops() {
+                            const items = document.querySelectorAll('.stop-item');
+                            items.forEach((item, idx) => {
+                                const label = item.querySelector('.stop-label');
+                                if (label) label.innerText = `🛑 STOP ${idx + 1}:`;
+                            });
+                            updateOrderControl();
+                        }
+
+                        function setOrderMode(on) {
+                            optimizeOrder = on;
+                            updateOrderControl();
+                        }
+
+                        function updateOrderControl() {
+                            const stopCount = document.querySelectorAll('.stop-item').length;
+                            const canReorder = stopCount >= 2;
+                            if (!canReorder) optimizeOrder = false;
+
+                            document.getElementById('modeKeep').classList.toggle('active', !optimizeOrder);
+                            document.getElementById('modeBest').classList.toggle('active', optimizeOrder);
+                            document.getElementById('modeBest').disabled = !canReorder;
+
+                            const hint = document.getElementById('modeHint');
+                            if (!canReorder) {
+                                hint.textContent = 'Add at least 2 stops to use Best order.';
+                            } else if (optimizeOrder) {
+                                hint.textContent = 'Stops get reordered to cut total travel time. Origin and destination stay fixed.';
+                            } else {
+                                hint.textContent = 'Stops are visited in the order listed above.';
+                            }
+                        }
+
+                        async function fetchRoutes() {
+                            routeGroup.clearLayers();
+                            routeLayers = {};
+                            const resultsDiv = document.getElementById('results');
+
+                            const originText = document.getElementById('origInput').value;
+                            const destText = document.getElementById('destInput').value;
+
+                            if (!originText.trim() || !destText.trim()) {
+                                resultsDiv.innerHTML = '<div class="error-msg">Please enter both an <b>Origin</b> and <b>Destination</b> point.</div>';
+                                return;
+                            }
+
+                            resultsDiv.innerHTML = '<p style="color:#aaa; margin-top:15px;">Calculating best routes...</p>';
+
+                            const origin = await parseLocationInput(originText, "Origin");
+                            const destination = await parseLocationInput(destText, "Destination");
+
+                            if (!origin || !destination) {
+                                resultsDiv.innerHTML = '<div class="error-msg">Could not parse Origin or Destination coordinates. Please check your inputs.</div>';
+                                return;
+                            }
+
+                            const intermediateStops = [];
+                            const stopElements = document.querySelectorAll('.stop-input');
+
+                            for (let i = 0; i < stopElements.length; i++) {
+                                const text = stopElements[i].value;
+                                if (text && text.trim() !== "") {
+                                    const stopPoint = await parseLocationInput(text, `Stop ${i + 1}`);
+                                    if (stopPoint) intermediateStops.push(stopPoint);
+                                }
+                            }
+
+                            const payload = {
+                                origin: origin,
+                                destination: destination,
+                                intermediateStops: intermediateStops,
+                                costPerKm: parseFloat(document.getElementById('costPerKm').value) || 3.5,
+                                baseFare: parseFloat(document.getElementById('baseFare').value) || 10.0,
+                                optimizeOrder: optimizeOrder
+                            };
+
+                            const apiUrl = window.location.protocol.startsWith('http')
+                                ? "/api/v1/routes/optimize-multi"
+                                : "https://localhost:7063/api/v1/routes/optimize-multi";
+
+                            try {
+                                const response = await fetch(apiUrl, {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(payload)
+                                });
+
+                                if (!response.ok) {
+                                    const errText = await response.text();
+                                    throw new Error(`API Returned ${response.status}: ${errText}`);
+                                }
+
+                                const data = await response.json();
+                                resultsDiv.innerHTML = '';
+
+                                addMarker(origin.lat, origin.lng, "Origin");
+                                addMarker(destination.lat, destination.lng, "Destination");
+
+                                const visitOrder = (data.stopOrder && data.stopOrder.length === intermediateStops.length)
+                                    ? data.stopOrder
+                                    : intermediateStops.map((_, i) => i + 1);
+
+                                visitOrder.forEach((stopNum, visitIdx) => {
+                                    const s = intermediateStops[stopNum - 1];
+                                    const title = data.orderOptimized
+                                        ? `Stop ${stopNum} (visited #${visitIdx + 1})`
+                                        : `Stop ${stopNum}`;
+                                    addMarker(s.lat, s.lng, title);
+                                });
+
+                                let orderNote = '';
+                                if (optimizeOrder && data.orderOptimized) {
+                                    const names = ['Origin', ...visitOrder.map(n => `Stop ${n}`), 'Destination'];
+                                    orderNote = `<div class="order-note">🔀 <b>Best order:</b> ${names.join(' → ')}</div>`;
+                                } else if (optimizeOrder) {
+                                    orderNote = `<div class="order-note warn">Couldn't reorder the stops, so your own order was used.</div>`;
+                                }
+
+                                resultsDiv.innerHTML = `
+                                    ${orderNote}
+                                    <div class="route-toggles">
+                                        <label class="route-toggle-item" style="color: ${ROUTE_COLORS.fastest};">
+                                            <input type="checkbox" checked onchange="toggleRouteLayer('fastest', this.checked)"> ⚡ Fastest
+                                        </label>
+                                        <label class="route-toggle-item" style="color: ${ROUTE_COLORS.shortest};">
+                                            <input type="checkbox" checked onchange="toggleRouteLayer('shortest', this.checked)"> 📏 Shortest
+                                        </label>
+                                        <label class="route-toggle-item" style="color: ${ROUTE_COLORS.cheapest};">
+                                            <input type="checkbox" checked onchange="toggleRouteLayer('cheapest', this.checked)"> 💰 Cheapest
+                                        </label>
+                                    </div>
+                                    <div id="cardsContainer"></div>
+                                `;
+
+                                drawPath(data.fastest.geometry, ROUTE_COLORS.fastest, "⚡ Fastest Route", "fastest");
+                                drawPath(data.shortest.geometry, ROUTE_COLORS.shortest, "📏 Shortest Route", "shortest");
+                                drawPath(data.cheapest.geometry, ROUTE_COLORS.cheapest, "💰 Cheapest Route", "cheapest");
+
+                                displayCard(data.fastest, "⚡ FASTEST", "fastest");
+                                displayCard(data.shortest, "📏 SHORTEST", "shortest");
+                                displayCard(data.cheapest, "💰 CHEAPEST", "cheapest");
+
+                            } catch (err) {
+                                console.error(err);
+                                resultsDiv.innerHTML = `<div class="error-msg"><b>Error calculating route:</b><br>${err.message}</div>`;
+                            }
+                        }
+
+                        function addMarker(lat, lng, title) {
+                            L.marker([lat, lng]).addTo(routeGroup).bindPopup(`<b>${title}</b><br>(${lat}, ${lng})`);
+                        }
+
+                        function drawPath(geometry, color, name, key) {
+                            const outline = L.geoJSON(geometry, {
+                                style: { color: "#000000", weight: 9, opacity: 0.85 }
+                            }).addTo(routeGroup);
+
+                            const mainLayer = L.geoJSON(geometry, {
+                                style: { color: color, weight: 5, opacity: 0.95 }
+                            }).addTo(routeGroup);
+
+                            mainLayer.bindPopup(`<b>${name}</b>`);
+
+                            routeLayers[key] = { outline, mainLayer, color };
+                            map.fitBounds(mainLayer.getBounds(), { padding: [40, 40] });
+                        }
+
+                        function toggleRouteLayer(key, isVisible) {
+                            if (routeLayers[key]) {
+                                if (isVisible) {
+                                    routeGroup.addLayer(routeLayers[key].outline);
+                                    routeGroup.addLayer(routeLayers[key].mainLayer);
+                                } else {
+                                    routeGroup.removeLayer(routeLayers[key].outline);
+                                    routeGroup.removeLayer(routeLayers[key].mainLayer);
+                                }
+                            }
+                        }
+
+                        function highlightRoute(key) {
+                            Object.keys(routeLayers).forEach(k => {
+                                const layerGroup = routeLayers[k];
+                                if (k === key) {
+                                    layerGroup.mainLayer.setStyle({ weight: 9, opacity: 1.0 });
+                                    layerGroup.mainLayer.bringToFront();
+                                } else {
+                                    layerGroup.mainLayer.setStyle({ weight: 3, opacity: 0.3 });
+                                }
+                            });
+                        }
+
+                        function resetRouteHighlight() {
+                            Object.keys(routeLayers).forEach(k => {
+                                routeLayers[k].mainLayer.setStyle({ weight: 5, opacity: 0.95 });
+                            });
+                        }
+
+                        function displayCard(route, title, cardClass) {
+                            const cardsContainer = document.getElementById('cardsContainer');
+                            cardsContainer.innerHTML += `
+                                <div class="card ${cardClass}"
+                                     onmouseenter="highlightRoute('${cardClass}')"
+                                     onmouseleave="resetRouteHighlight()">
+                                    <h4><span>${title}</span></h4>
+                                    <p>⏱️ <b>Time:</b> ${route.durationMinutes} mins</p>
+                                    <p>📏 <b>Distance:</b> ${route.distanceKm} km</p>
+                                    <p>💰 <b>Cost:</b> ${route.estimatedCostEgp} EGP</p>
+                                </div>
+                            `;
+                        }
+
+                        updateOrderControl();
     </script>
 </body>
 </html>
