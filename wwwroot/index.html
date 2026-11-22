@@ -207,10 +207,6 @@
                 border-left-color: #00E676;
             }
 
-            .card.cheapest {
-                border-left-color: #00E5FF;
-            }
-
             .card h4 {
                 margin: 0 0 8px 0;
                 font-size: 15px;
@@ -323,20 +319,6 @@
             <input type="text" id="destInput" value="" placeholder="Click on map or paste 'lat, lng'">
         </div>
 
-        <!-- PRICING PARAMETERS -->
-        <div class="form-group">
-            <div class="row">
-                <div>
-                    <label>COST / KM (EGP):</label>
-                    <input type="number" step="any" id="costPerKm" value="" placeholder="3.5">
-                </div>
-                <div>
-                    <label>BASE FARE (EGP):</label>
-                    <input type="number" step="any" id="baseFare" value="" placeholder="10.0">
-                </div>
-            </div>
-        </div>
-
         <!-- STOP ORDER MODE -->
         <div class="form-group">
             <label>🔀 STOP ORDER:</label>
@@ -375,8 +357,7 @@
 
                         const ROUTE_COLORS = {
                             fastest: "#FF007F",
-                            shortest: "#00E676",
-                            cheapest: "#00E5FF"
+                            shortest: "#00E676"
                         };
 
                         document.addEventListener('focusin', function(e) {
@@ -603,8 +584,6 @@
                                 origin: origin,
                                 destination: destination,
                                 intermediateStops: intermediateStops,
-                                costPerKm: parseFloat(document.getElementById('costPerKm').value) || 3.5,
-                                baseFare: parseFloat(document.getElementById('baseFare').value) || 10.0,
                                 optimizeOrder: optimizeOrder
                             };
 
@@ -659,20 +638,15 @@
                                         <label class="route-toggle-item" style="color: ${ROUTE_COLORS.shortest};">
                                             <input type="checkbox" checked onchange="toggleRouteLayer('shortest', this.checked)"> 📏 Shortest
                                         </label>
-                                        <label class="route-toggle-item" style="color: ${ROUTE_COLORS.cheapest};">
-                                            <input type="checkbox" checked onchange="toggleRouteLayer('cheapest', this.checked)"> 💰 Cheapest
-                                        </label>
                                     </div>
                                     <div id="cardsContainer"></div>
                                 `;
 
                                 drawPath(data.fastest.geometry, ROUTE_COLORS.fastest, "⚡ Fastest Route", "fastest");
                                 drawPath(data.shortest.geometry, ROUTE_COLORS.shortest, "📏 Shortest Route", "shortest");
-                                drawPath(data.cheapest.geometry, ROUTE_COLORS.cheapest, "💰 Cheapest Route", "cheapest");
 
                                 displayCard(data.fastest, "⚡ FASTEST", "fastest");
                                 displayCard(data.shortest, "📏 SHORTEST", "shortest");
-                                displayCard(data.cheapest, "💰 CHEAPEST", "cheapest");
 
                             } catch (err) {
                                 console.error(err);
@@ -738,7 +712,6 @@
                                     <h4><span>${title}</span></h4>
                                     <p>⏱️ <b>Time:</b> ${route.durationMinutes} mins</p>
                                     <p>📏 <b>Distance:</b> ${route.distanceKm} km</p>
-                                    <p>💰 <b>Cost:</b> ${route.estimatedCostEgp} EGP</p>
                                 </div>
                             `;
                         }

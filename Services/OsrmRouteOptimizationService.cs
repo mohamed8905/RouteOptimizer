@@ -55,7 +55,6 @@ public class OsrmRouteOptimizationService : IRouteOptimizationService
         {
             double distKm = Math.Round(r.GetProperty("distance").GetDouble() / 1000.0, 2);
             double durMins = Math.Round(r.GetProperty("duration").GetDouble() / 60.0, 1);
-            double cost = Math.Round(request.BaseFare + (distKm * request.CostPerKm), 2);
 
             var rawCoords = r.GetProperty("geometry").GetProperty("coordinates");
             var coordList = new List<List<double>>();
@@ -71,7 +70,6 @@ public class OsrmRouteOptimizationService : IRouteOptimizationService
                 Category: $"Option {index++}",
                 DistanceKm: distKm,
                 DurationMinutes: durMins,
-                EstimatedCostEgp: cost,
                 VisitingOrder: waypoints,
                 Geometry: geometry
             ));
@@ -83,7 +81,6 @@ public class OsrmRouteOptimizationService : IRouteOptimizationService
             Success: true,
             Fastest: candidates.MinBy(c => c.DurationMinutes)! with { Category = "FASTEST" },
             Shortest: candidates.MinBy(c => c.DistanceKm)! with { Category = "SHORTEST" },
-            Cheapest: candidates.MinBy(c => c.EstimatedCostEgp)! with { Category = "CHEAPEST" },
             AllCandidates: candidates,
             OrderOptimized: orderOptimized,
             StopOrder: stopOrder
