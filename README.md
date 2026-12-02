@@ -2,7 +2,9 @@
 
 A small route planning tool. You give it a start, an end, and any stops in between, and it draws the fastest and shortest driving routes on a map with the time and distance for each.
 
-The backend is an ASP.NET Core minimal API that talks to [OSRM](https://project-osrm.org/) for the actual routing. The frontend is one HTML page using Leaflet, served by the same app, so there's nothing else to run.
+The backend is an ASP.NET Core minimal API that talks to [OSRM](https://project-osrm.org/) for the actual routing. The frontend is one HTML page using Leaflet.
+
+<img width="1920" height="1080" alt="Preview" src="https://github.com/user-attachments/assets/117562b6-32f3-4e54-bdc2-7f9f636c3a05"/>
 
 ## What it does
 
