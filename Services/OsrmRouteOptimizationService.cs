@@ -1,7 +1,7 @@
 ﻿using System.Text.Json;
-using VoyageMind.Api.Models;
+using RouteOptimizer.Api.Models;
 
-namespace VoyageMind.Api.Services;
+namespace RouteOptimizer.Api.Services;
 
 public class OsrmRouteOptimizationService : IRouteOptimizationService
 {
@@ -13,7 +13,7 @@ public class OsrmRouteOptimizationService : IRouteOptimizationService
     {
         _httpClient = httpClient;
         _httpClient.DefaultRequestHeaders.UserAgent.Clear();
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("VoyageMindApi/1.0");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("RouteOptimizerApi/1.0");
     }
 
     public async Task<MultiRouteResponse?> CalculateMapRoutesAsync(RouteOptimizationRequest request)

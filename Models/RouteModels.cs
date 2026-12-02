@@ -1,4 +1,4 @@
-﻿namespace VoyageMind.Api.Models;
+﻿namespace RouteOptimizer.Api.Models;
 
 public record LocationPoint(double Lat, double Lng, string? Label = null);
 

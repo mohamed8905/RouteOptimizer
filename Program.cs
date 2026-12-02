@@ -1,5 +1,5 @@
-using VoyageMind.Api.Models;
-using VoyageMind.Api.Services;
+using RouteOptimizer.Api.Models;
+using RouteOptimizer.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -1,4 +1,4 @@
-# VoyageMind
+# RouteOptimizer
 
 A small route planning tool. You give it a start, an end, and any stops in between, and it draws the fastest and shortest driving routes on a map with the time and distance for each.
 
@@ -19,8 +19,8 @@ The backend is an ASP.NET Core minimal API that talks to [OSRM](https://project-
 You need a recent .NET SDK. The `.slnx` solution format needs 9.0.200 or newer.
 
 ```bash
-git clone https://github.com/mohamed8905/VoyageMind.routes
-cd VoyageMind
+git clone https://github.com/mohamed8905/RouteOptimizer.git
+cd RouteOptimizer
 dotnet run
 ```
 
@@ -67,7 +67,7 @@ The response has the fastest and shortest routes plus everything OSRM returned:
 ## Project layout
 
 ```
-VoyageMind.Api.csproj
+RouteOptimizer.Api.csproj
 Program.cs                              app setup, CORS, the endpoint
 Models/RouteModels.cs                   request and response records
 Services/IRouteOptimizationService.cs

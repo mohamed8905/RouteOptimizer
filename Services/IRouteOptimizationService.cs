@@ -1,6 +1,6 @@
-﻿using VoyageMind.Api.Models;
+﻿using RouteOptimizer.Api.Models;
 
-namespace VoyageMind.Api.Services;
+namespace RouteOptimizer.Api.Services;
 
 public interface IRouteOptimizationService
 {
